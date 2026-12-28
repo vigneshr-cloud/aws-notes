@@ -340,6 +340,7 @@ ipcalc 192.168.10.64/26</code></pre>
  <div class="note">They work together: private instance → NAT Gateway (public subnet) → Internet Gateway → internet.</div>
 
  <h3 style="margin-top:34px">Follow the packet: two traffic flows</h3>
+ <p style="margin:0 0 14px"><a href="follow-the-packet/" style="color:var(--or);font-weight:600">Watch it animated: follow the packet step by step, then break it yourself →</a></p>
  <div class="g g2">
   <div class="card tl"><h3>Inbound: user → web server (public)</h3><ol class="flow"><li>DNS gives the user the web server's public IP.</li><li>The request arrives at the VPC's Internet Gateway.</li><li>IGW translates public IP → private IP 10.0.1.10.</li><li>The local route delivers it; the security group allows port 443.</li><li>The reply leaves via 0.0.0.0/0 → IGW.</li></ol></div>
   <div class="card bl"><h3>Outbound: app server (private) → internet</h3><ol class="flow"><li>App server 10.0.11.20 runs a package update.</li><li>Private route table: 0.0.0.0/0 → NAT.</li><li>NAT swaps the source IP for its Elastic IP.</li><li>Public route table sends it to the IGW → internet.</li><li>Replies come back through the NAT. Nobody outside can start a connection.</li></ol></div>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Follow the packet: AWS VPC</title>
+<meta name="claude:search" content="Animated AWS VPC lesson. Students step through eight scenes and watch a packet cross the Internet Gateway, network ACL, security group, route tables and NAT Gateway, see its IP addresses change, answer guess-first questions, then break the network and see where the packet drops.">
+<meta name="description" content="Animated AWS VPC lesson: watch a packet cross the Internet Gateway, NACL, security group, route tables and NAT Gateway, then break it yourself.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#0c1422);--card:light-dark(#fff,#142036);--ink:light-dark(#1b2230,#e7ecf4);--mut:light-dark(#5b6472,#9aa6b8);--line:light-dark(#e4e1db,#26344f);--navy:#0f1d33;--or:light-dark(#b86200,#f2a03d);--peach:light-dark(#fdf1e2,#2a2216);--teal:light-dark(#0b7a70,#4fd0c3);--red:light-dark(#c2331f,#ff8a75)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.15;margin:0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button{font:600 15px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--or)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.top{background:var(--navy);color:#fff}.top div{max-width:1180px;margin:auto;padding:16px max(2vw,16px);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
+.top h1{font-size:clamp(24px,3vw,32px)}.top a{color:#f2a03d;padding:10px 0}
+main{max-width:1180px;margin:auto;padding:16px max(2vw,16px) 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.left{position:sticky;top:12px}#map{max-height:calc(100vh - 290px);min-height:340px}}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>Follow the packet</h1><a href="../">← VPC notes</a></div></header>
+<main>
+<style>
+.stage{background:var(--navy);border-radius:14px;overflow:hidden;color:#fff}
+#map{display:block;width:100%;height:auto}
+#map text{font:600 15px Inter,sans-serif;fill:#fff;text-anchor:middle}
+#map .s{font:14px "JetBrains Mono",monospace;fill:#b9c6da}
+#map .l{text-anchor:start}
+.n rect{fill:#1d3050;stroke:#5a759c;stroke-width:1.5;transition:.25s}
+.n.on rect{stroke:#f2a03d;stroke-width:3;fill:#33415a}
+.wire{fill:none;stroke:#3a5075;stroke-width:2}
+#trail{fill:none;stroke:#f2a03d;stroke-width:3;stroke-dasharray:2 8;stroke-linecap:round}
+#pk circle{fill:#f2a03d;stroke:#fff;stroke-width:2.5}#pk path{fill:none;stroke:#0f1d33;stroke-width:2}
+#pk.reply circle{fill:#4fd0c3}#pk.dead circle{fill:#ff6b52}
+#boom{display:none}#boom path{stroke:#ff6b52;stroke-width:6;stroke-linecap:round}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#2b3f61;border-top:1px solid #2b3f61}
+.hud div{background:#14253f;padding:8px 12px;font-size:13px;color:#b9c6da}
+.hud b{display:block;color:#fff;font:600 clamp(14px,1.6vw,17px) "JetBrains Mono",monospace}
+.hud .chg{background:#5a3a08}.hud .chg b{color:#ffd08f}
+.ctl{display:flex;gap:8px;margin-top:10px}.ctl #next{flex:1;background:var(--or);border-color:var(--or);color:light-dark(#fff,#16120a)}
+#dots{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:8px}
+#dots button{padding:0}#dots [aria-current]{background:var(--navy);color:#fff;border-color:var(--or)}
+</style>
+<div class="left">
+ <div class="stage">
+ <svg id="map" viewBox="0 0 480 606" role="img" aria-label="VPC diagram: internet users, Internet Gateway, a public subnet with a web server and NAT Gateway, and a private subnet with an app server">
+  <text x="240" y="40" class="s">Internet</text>
+  <rect x="10" y="150" width="460" height="446" rx="14" fill="#132744" stroke="#f2a03d" stroke-width="1.5"/>
+  <text x="26" y="182" class="l">VPC</text><text x="26" y="201" class="s l">10.0.0.0/16</text>
+  <rect x="30" y="218" width="420" height="164" rx="10" fill="#123b45" stroke="#4fd0c3"/>
+  <text x="44" y="370" class="s l">Public subnet 10.0.1.0/24</text>
+  <rect x="30" y="412" width="420" height="168" rx="10" fill="#1a2c55" stroke="#7fa2e8"/>
+  <text x="44" y="568" class="s l">Private subnet 10.0.11.0/24</text>
+  <path class="wire" d="M90 66L240 150L390 66M240 150L120 218V305H360V505H120M240 305V150"/>
+  <path id="trail"/>
+  <line x1="30" y1="218" x2="450" y2="218" stroke="#f2a03d" stroke-width="5"/>
+  <g class="n" data-n="nacl"><rect x="330" y="203" width="108" height="30" rx="15"/><text x="384" y="223">NACL</text></g>
+  <g class="n" data-n="user"><rect x="30" y="40" width="120" height="52" rx="10"/><text x="90" y="71">User</text></g>
+  <g class="n" data-n="repo"><rect x="320" y="40" width="140" height="52" rx="10"/><text x="390" y="71">Update server</text></g>
+  <g class="n" data-n="igw"><rect x="166" y="126" width="148" height="48" rx="10"/><text x="240" y="155">Internet Gateway</text></g>
+  <rect x="58" y="262" width="124" height="86" rx="12" fill="none" stroke="#f2a03d" stroke-width="2" stroke-dasharray="6 5"/>
+  <g class="n" data-n="web"><rect x="66" y="280" width="108" height="60" rx="8"/><text x="120" y="307">Web server</text><text x="120" y="327" class="s">10.0.1.10</text></g>
+  <g class="n" data-n="sg"><rect x="60" y="249" width="120" height="26" rx="13"/><text x="120" y="267">Security group</text></g>
+  <g class="n" data-n="rt1"><rect x="196" y="282" width="88" height="46" rx="8"/><text x="240" y="302">Route</text><text x="240" y="319">table</text></g>
+  <g class="n" data-n="nat"><rect x="304" y="278" width="112" height="54" rx="8"/><text x="360" y="310">NAT Gateway</text></g>
+  <g class="n" data-n="app"><rect x="62" y="475" width="116" height="60" rx="8"/><text x="120" y="502">App server</text><text x="120" y="522" class="s">10.0.11.20</text></g>
+  <g class="n" data-n="rt2"><rect x="316" y="482" width="88" height="46" rx="8"/><text x="360" y="502">Route</text><text x="360" y="519">table</text></g>
+  <g id="boom"><path d="M-14-14L14 14M14-14L-14 14"/></g>
+  <g id="pk" style="display:none"><circle r="15"/><path d="M-8-5H8V6H-8ZM-8-5L0 2L8-5"/></g>
+ </svg>
+ <div class="hud"><div id="hs">Source IP<b>–</b></div><div id="hd">Destination IP<b>–</b></div></div>
+ </div>
+ <div class="ctl"><button id="back">← Back</button><button id="play">Pause</button><button id="replay">Replay</button><button id="next">Next →</button></div>
+ <nav id="dots" aria-label="Steps"></nav>
+</div>
+<style>
+.txt h2{font-size:clamp(24px,3vw,32px);margin:2px 0 8px}.txt p{margin:0 0 12px;max-width:62ch}
+.cnt{color:var(--or);font-weight:600;font-size:14px}
+#hops{list-style:none;counter-reset:h;margin:0 0 16px;padding:0}
+#hops li{counter-increment:h;display:flex;gap:10px;padding:9px 10px;border-radius:8px;color:var(--mut);transition:background .2s}
+#hops li::before{content:counter(h);flex:none;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink);font:600 13px/24px Inter,sans-serif;text-align:center}
+#hops li.on{background:var(--peach);color:var(--ink)}#hops li.on::before{background:var(--or);color:light-dark(#fff,#16120a)}
+#hops li.bad.on{color:var(--red);font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+.box h3{font-size:18px;margin-bottom:8px}.opts{display:grid;gap:8px}.opts button{text-align:left}
+.opts .ok{border:2px solid var(--teal)}.opts .no{border:2px solid var(--red)}
+#why{margin:10px 0 0}
+.tg{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tg input{width:22px;height:22px;accent-color:var(--or);flex:none}
+.cmd{background:#0f1726;color:#e6edf7;border-radius:12px;padding:12px}.cmd pre{margin:0;overflow-x:auto;font:13.5px/1.6 "JetBrains Mono",monospace}
+.cmd button{background:#26334b;color:#fff;border:0;float:right;margin:0 0 6px 8px}.c{color:#9aa9c0}
+[hidden]{display:none!important}
+</style>
+<article class="txt">
+ <div class="cnt" id="cnt"></div><h2 id="ti"></h2><p id="tx"></p>
+ <div class="box" id="brk" hidden><h3>Untick one and watch</h3>
+  <label class="tg"><input type="checkbox" id="b-ip" checked> Web server has a public IP</label>
+  <label class="tg"><input type="checkbox" id="b-sg" checked> Security group allows inbound 443</label>
+  <label class="tg"><input type="checkbox" id="b-rt" checked> Route 0.0.0.0/0 → IGW</label>
+  <label class="tg"><input type="checkbox" id="b-na" checked> NACL allows outbound 1024–65535</label></div>
+ <ol id="hops"></ol>
+ <div class="box" id="ask"><h3 id="q"></h3><div class="opts" id="op"></div><p id="why" aria-live="polite"></p></div>
+ <div class="cmd" id="cmd"><button id="cp">Copy</button><pre id="cl"></pre></div>
+</article>
+</main>
+<script>{
+const $=i=>document.getElementById(i);
+// ---- Addresses (documentation ranges) ----
+const USER='203.0.113.50',WEBP='192.0.2.10',WEB='10.0.1.10',APP='10.0.11.20',EIP='192.0.2.20',REPO='198.51.100.80';
+// ---- Places the packet can stop: [x, y, node to highlight] ----
+const P={user:[142,95,'user'],repo:[338,95,'repo'],igw:[240,182,'igw'],nin:[120,218,'nacl'],sg:[120,238,'sg'],web:[181,305,'web'],rt1:[240,267,'rt1'],nout:[240,218,'nacl'],nat:[360,342,'nat'],rt2:[315,505,'rt2'],app:[181,505,'app']};
+// ---- Lesson: a hop is [place, source, destination, text, flag]. Flags: r = reply, x = dropped ----
+const S=[
+{t:'Know the map first',x:'One VPC, two subnets. The web server sits in the public subnet and has a public IP. The app server sits in the private subnet and has none. Everything to or from the internet crosses the Internet Gateway.',h:[],
+ a:['What makes a subnet "public"?',['Its name contains "public"','Its route table sends 0.0.0.0/0 to an IGW','It has a NAT Gateway'],1,'Only the route decides. The name is just a tag.'],
+ c:['See the subnets in your VPC','aws ec2 describe-subnets \\\n  --filters Name=vpc-id,Values=$VPC_ID \\\n  --query "Subnets[].[SubnetId,CidrBlock,AvailabilityZone]" \\\n  --output table']},
+{t:'A request reaches the front door',x:'The user opens your site. DNS returned the public IP, so the packet is addressed to that. Watch the destination IP change at the gateway.',h:[['user',USER,WEBP,'The user sends a request to the public IP.'],['igw',USER,WEBP,'It arrives at the Internet Gateway.'],['igw',USER,WEB,'The IGW swaps public 192.0.2.10 for private 10.0.1.10.']],
+ a:['Does the web server\'s OS know its own public IP?',['Yes, it is on the network card','No, it only sees 10.0.1.10'],1,'The IGW holds the 1:1 mapping. Run ip addr on an EC2 instance and you see only the private IP.'],
+ c:['Compare the private and public IP','aws ec2 describe-instances \\\n  --instance-ids $WEB_ID \\\n  --query "Reservations[].Instances[].[PrivateIpAddress,PublicIpAddress]" \\\n  --output table']},
+{t:'Two guards check the packet',x:'The network ACL guards the subnet. The security group guards the instance. Both must say yes.',h:[['igw',USER,WEB,'The IGW hands the packet to the VPC.'],['nin',USER,WEB,'The NACL checks its inbound rules in number order. First match wins.'],['sg',USER,WEB,'The security group checks: is 443 allowed?'],['web',USER,WEB,'The web server gets the request.']],
+ a:['You must block one bad IP range. Which guard can do it?',['Security group','Network ACL'],1,'Security groups have allow rules only. A NACL can deny.'],
+ c:['Allow HTTPS on the web security group','aws ec2 authorize-security-group-ingress \\\n  --group-id $WEB_SG \\\n  --protocol tcp --port 443 --cidr 0.0.0.0/0']},
+{t:'The reply finds its way out',x:'Source and destination are now reversed. The security group remembers the request. The NACL does not.',h:[['web',WEB,USER,'The web server replies.','r'],['rt1',WEB,USER,'The security group is stateful, so the reply passes. The route table says 0.0.0.0/0 → IGW.','r'],['nout',WEB,USER,'The NACL is stateless: it needs an outbound rule for ports 1024–65535.','r'],['igw',WEBP,USER,'The IGW puts the public IP back as the source.','r'],['user',WEBP,USER,'The page loads.','r']],
+ a:['Inbound 443 is allowed on a custom NACL, but the site hangs. Why?',['Outbound 1024–65535 is missing','Outbound 443 is missing on the security group'],0,'The reply goes to the user\'s temporary port, not to 443. A stateless NACL needs its own rule for that.'],
+ c:['Allow replies out through a custom NACL','aws ec2 create-network-acl-entry \\\n  --network-acl-id $NACL_ID --egress \\\n  --rule-number 100 --protocol tcp \\\n  --port-range From=1024,To=65535 \\\n  --cidr-block 0.0.0.0/0 --rule-action allow']},
+{t:'The private server needs an update',x:'The app server has no public IP, but it still has to download packages. Its route table points to the NAT Gateway, not the IGW.',h:[['app',APP,REPO,'The app server runs apt update.'],['rt2',APP,REPO,'Private route table: 0.0.0.0/0 → NAT Gateway.'],['nat',APP,REPO,'The packet reaches the NAT Gateway in the public subnet.']],
+ a:['Where does a public NAT Gateway live?',['In the private subnet, next to the app','In a public subnet'],1,'It needs a route to the IGW itself, so it must sit in a public subnet.'],
+ c:['Point the private route table to the NAT Gateway','aws ec2 create-route \\\n  --route-table-id $PRIVATE_RT \\\n  --destination-cidr-block 0.0.0.0/0 \\\n  --nat-gateway-id $NAT_ID']},
+{t:'NAT hides the private IP',x:'Watch the source IP. The update server never sees 10.0.11.20. It sees the NAT Gateway\'s Elastic IP, and replies to that.',h:[['nat',APP,REPO,'The packet arrives with a private source IP.'],['nat',EIP,REPO,'The source becomes the Elastic IP, 192.0.2.20.'],['rt1',EIP,REPO,'Public route table: 0.0.0.0/0 → IGW.'],['igw',EIP,REPO,'Out through the Internet Gateway.'],['repo',EIP,REPO,'The update server gets the request.'],['igw',REPO,EIP,'The reply comes back to the Elastic IP.','r'],['nat',REPO,APP,'NAT remembers who asked and restores 10.0.11.20.','r'],['app',REPO,APP,'The app server gets its packages.','r']],
+ a:['A partner must allowlist your app server. Which IP do you give?',['10.0.11.20','The NAT Gateway\'s Elastic IP'],1,'That is the only address the outside world sees.'],
+ c:['Find the IP the outside world sees','aws ec2 describe-nat-gateways \\\n  --nat-gateway-ids $NAT_ID \\\n  --query "NatGateways[].NatGatewayAddresses[].PublicIp" \\\n  --output text']},
+{t:'Can a stranger get in?',x:'Someone outside tries to start a connection through the NAT Gateway\'s public IP. Nobody inside asked for it.',h:[['user',USER,EIP,'A stranger sends a packet to the Elastic IP.'],['igw',USER,EIP,'It reaches the Internet Gateway.'],['nat',USER,EIP,'NAT has no matching connection from inside. Dropped.','x']],
+ a:['So what is a NAT Gateway for?',['Outbound only: inside starts, outside answers','Two-way: anyone can start'],0,'The private server can reach out. Nobody outside can reach in.'],
+ c:['Check the private route table has no IGW route','aws ec2 describe-route-tables \\\n  --route-table-ids $PRIVATE_RT \\\n  --query "RouteTables[].Routes[].[DestinationCidrBlock,GatewayId,NatGatewayId]" \\\n  --output table']},
+{t:'Now break it yourself',x:'A user can load your site only when all four of these are right. In the browser, every failure looks the same: it just hangs. The place where the packet dies is what differs.',brk:1,
+ c:['Find the drop with VPC Flow Logs','# Look for REJECT records on the web server\naws logs filter-log-events \\\n  --log-group-name $FLOW_LOG_GROUP \\\n  --filter-pattern REJECT --max-items 20']}];
+const broken=()=>{const on=i=>$(i).checked,h=[['user',USER,WEBP,'The user sends a request.']];
+ if(!on('b-ip'))return[...h,['igw',USER,WEBP,'No instance has this public IP, so there is nobody to deliver to.','x']];
+ h.push(['igw',USER,WEB,'The IGW translates to the private IP.'],['nin',USER,WEB,'The NACL lets the request in.']);
+ if(!on('b-sg'))return[...h,['sg',USER,WEB,'No rule allows 443. The security group drops it silently.','x']];
+ h.push(['web',USER,WEB,'The web server gets the request and replies.']);
+ if(!on('b-rt'))return[...h,['rt1',WEB,USER,'The reply has no route to the internet. The request got in, the answer cannot get out.','x']];
+ h.push(['rt1',WEB,USER,'The route table says 0.0.0.0/0 → IGW.','r']);
+ if(!on('b-na'))return[...h,['nout',WEB,USER,'The NACL is stateless and has no outbound rule for the reply. Dropped.','x']];
+ return[...h,['nout',WEB,USER,'The NACL lets the reply out.','r'],['igw',WEBP,USER,'The IGW restores the public IP.','r'],['user',WEBP,USER,'The page loads.','r']]};
+// ---- Player ----
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,WAIT=1500;
+let n=0,H=[],i=0,phase='stop',clock=0,run=true,last=0,from,pts=[];
+const via=(a,b)=>{ // follow the drawn wires
+ const I=[240,150],T=[240,305],N=[360,305],R=[360,505];return({'user>igw':[I],'igw>user':[I],'repo>igw':[I],'igw>repo':[I],'igw>nin':[I],'sg>web':[[120,305]],'nin>web':[[120,305]],'web>rt1':[T],'nat>rt1':[N,T],'igw>nat':[T,N],'rt2>nat':[R],'nat>app':[R]})[a+'>'+b]||[]};
+const put=(x,y)=>$('pk').setAttribute('transform',`translate(${x} ${y})`);
+const arrive=()=>{const[k,s,d,,f]=H[i],p=P[k],prev=H[i-1];
+ put(p[0],p[1]);$('pk').setAttribute('class',f==='r'?'reply':f==='x'?'dead':'');
+ document.querySelectorAll('.n').forEach(e=>e.classList.toggle('on',e.dataset.n===p[2]));
+ [['hs',s,1],['hd',d,2]].forEach(([e,v,c])=>{$(e).lastElementChild.textContent=v;$(e).classList.toggle('chg',!!prev&&prev[c]!==v&&(prev[4]==='r')===(f==='r')&&f!=='x')});
+ [...$('hops').children].forEach((e,j)=>e.classList.toggle('on',j===i));
+ $('boom').style.display=f==='x'?'block':'none';$('boom').setAttribute('transform',`translate(${p[0]} ${p[1]})`);
+ phase='stop';clock=0};
+const start=()=>{i=0;if(H.length)arrive()};
+const depart=()=>{if(i===H.length-1)return start();
+ const a=H[i][0],b=H[i+1][0];i++;pts=[P[a],...via(a,b),P[b]];
+ if(still||a===b)return arrive();phase='move';clock=0};
+const tick=t=>{const dt=Math.min(t-last,60);last=t;
+ if(run&&H.length){clock+=dt;
+  if(phase==='stop'){if(clock>(i===H.length-1?3200:WAIT))depart()}
+  else{let d=clock*.2,j=0;for(;j<pts.length-1;j++){const[x,y]=pts[j],[u,v]=pts[j+1],L=Math.hypot(u-x,v-y);if(d<=L){put(x+(u-x)*d/L,y+(v-y)*d/L);break}d-=L}
+   if(j===pts.length-1)arrive()}}
+ requestAnimationFrame(tick)};
+const load=()=>{const s=S[n];H=s.brk?broken():s.h;
+ $('hops').replaceChildren(...H.map(h=>{const l=document.createElement('li'),b=document.createElement('span');b.textContent=h[3];l.append(b);if(h[4]==='x')l.className='bad';return l}));
+ $('pk').style.display=H.length?'':'none';$('boom').style.display='none';
+ document.querySelectorAll('.n').forEach(e=>e.classList.remove('on'));
+ for(const e of['hs','hd']){$(e).lastElementChild.textContent='–';$(e).classList.remove('chg')}
+ let d='';H.forEach((h,j)=>{if(j)d+=[P[H[j-1][0]],...via(H[j-1][0],h[0]),P[h[0]]].map((p,q)=>(q?'L':'M')+p[0]+' '+p[1]).join('')});
+ $('trail').setAttribute('d',d);start()};
+const show=(k,push)=>{n=Math.max(0,Math.min(S.length-1,k));const s=S[n];
+ $('cnt').textContent=`Step ${n+1} of ${S.length}`;$('ti').textContent=s.t;$('tx').textContent=s.x;
+ $('brk').hidden=!s.brk;$('ask').hidden=!s.a;$('why').textContent='';
+ if(s.a){$('q').textContent=s.a[0];$('op').replaceChildren(...s.a[1].map((o,j)=>{const b=document.createElement('button');b.textContent=o;
+  b.onclick=()=>{const ok=j===s.a[2];b.className=ok?'ok':'no';$('why').textContent=(ok?'Correct. ':'Not quite. ')+s.a[3];$('op').children[s.a[2]].className='ok'};return b}))}
+ const c=document.createElement('span');c.className='c';c.textContent='# '+s.c[0]+'\n';$('cl').replaceChildren(c,s.c[1]);
+ [...$('dots').children].forEach((b,j)=>j===n?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=!n;$('next').disabled=n===S.length-1;$('next').textContent=n===S.length-1?'Last step':'Next →';
+ if(push)history.replaceState(null,'','#step-'+(n+1));load()};
+const setRun=v=>{run=v;$('play').textContent=v?'Pause':'Play'};
+S.forEach((s,j)=>{const b=document.createElement('button');b.textContent=j+1;b.title=s.t;b.setAttribute('aria-label',`Step ${j+1}: ${s.t}`);b.onclick=()=>show(j,1);$('dots').append(b)});
+$('back').onclick=()=>show(n-1,1);$('next').onclick=()=>show(n+1,1);
+$('play').onclick=()=>setRun(!run);$('replay').onclick=()=>{setRun(true);start()};
+$('brk').onchange=()=>{setRun(true);load()};
+$('cp').onclick=()=>navigator.clipboard.writeText(S[n].c[1]).then(()=>{$('cp').textContent='Copied';setTimeout(()=>$('cp').textContent='Copy',1500)},()=>{$('cp').textContent='Select and copy'});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowRight')show(n+1,1);else if(e.key==='ArrowLeft')show(n-1,1);else if(e.key==='r')$('replay').click();
+ else if(e.key===' '&&!e.target.closest('button,input,a,label')){e.preventDefault();setRun(!run)}});
+const hash=()=>show((+(location.hash.match(/^#step-(\d+)$/)||[])[1]||1)-1);
+addEventListener('hashchange',hash);hash();requestAnimationFrame(t=>{last=t;tick(t)});
+}</script>
+</body>
+</html>
