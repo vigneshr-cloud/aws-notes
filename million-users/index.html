@@ -68,7 +68,7 @@ function draw(){const d=Math.min(2,devicePixelRatio||1);if(cv.width!=(cv.clientW
   else{cyl(x,y,.62*g,1*g,x0?C.red:s==4&&brk?'#e8743b':C.org);lab(k=='d2'?'DB copy':'Database',x,y,x0?'#ff9c9c':'#ffcf9f',U*.52)}
   if(x0&&(k[0]!='s')){const q=P(x,y,.75);X.strokeStyle='#fff';X.lineWidth=U*.14;X.lineCap='round';const v=U*.3;X.beginPath();X.moveTo(q[0]-v,q[1]-v);X.lineTo(q[0]+v,q[1]+v);X.moveTo(q[0]+v,q[1]-v);X.lineTo(q[0]-v,q[1]+v);X.stroke()}}
  for(const p of S)if(p.end&&p.bad){const q=P(...p.at,1.5+p.end*1.6);X.globalAlpha=1-p.end/.55;X.fillStyle='#ff9c9c';X.font=`700 ${U*.42}px J`;X.textAlign='center';X.fillText('error',q[0]+p.o*U,q[1]);X.globalAlpha=1}
- if(s==5&&E.slab1.s>.6){for(const[q,t,k]of[[-2,'Data center 1','slab1'],[2,'Data center 2','slab2']]){const[x,y]=at(4.35,q);lab(t,x,y,dead(k)?'#ff9c9c':'#cbd5e1',U*.12)}}
+ if(s==5&&E.slab1.s>.6){for(const[q,t,k]of[[-2,'Data center 1','slab1'],[2,'Data center 2','slab2']]){const[x,y]=at(4.35,q);lab(t,x,y,dead(k)?'#ff9c9c':'#cbd5e1',U*.7)}}
  const l=P(...at(R.u,0));X.font=`700 ${Math.max(17,U*.55)}px Kalam`;X.textAlign='center';X.fillStyle=C.yel;X.fillText(STEPS[s].n+' users',l[0],l[1]-U*1.5);
  $('st').firstChild.style.background=down?'var(--bad)':'var(--ok)';const m=down?'Site is down':'Site is up';if($('st').lastChild.textContent!=m)$('st').lastChild.textContent=m}
 function go(i){s=Math.max(0,Math.min(5,i));brk=0;S=[];okN=1;ui();try{history.replaceState(0,'','#'+(s+1))}catch(e){}}
